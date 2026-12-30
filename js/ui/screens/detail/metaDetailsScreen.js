@@ -907,7 +907,7 @@ function renderImdbBadge(rating) {
 }
 
 function renderImdbLogo() {
-  return `<img src="assets/icons/imdb_logo_2016.svg" alt="IMDb" onerror="this.hidden=true;this.nextElementSibling.hidden=false" /><span class="detail-imdb-text-fallback" hidden>IMDb</span>`;
+  return `<img src="assets/icons/imdb_logo_2016.svg" alt="IMDb" onerror="this.hidden=true;var n=this.nextElementSibling;if(n)n.hidden=false;" /><span class="detail-imdb-text-fallback" hidden>IMDb</span>`;
 }
 
 function formatRatingValue(value, { digits = 1, stripTrailingZero = false } = {}) {
@@ -4706,7 +4706,7 @@ export const MetaDetailsScreen = {
     const logoOrTitle = this.holdDetailArtwork
       ? '<div class="series-detail-logo-skeleton" aria-hidden="true"></div>'
       : meta.logo
-        ? `<img src="${capTmdbImageSize(meta.logo, "heroLogo")}" class="series-detail-logo" alt="${escapeHtml(meta.name || "logo")}" decoding="async" fetchpriority="high" onerror="this.hidden=true;this.nextElementSibling.hidden=false" /><h1 class="series-detail-title" title="${escapeAttribute(meta.name || "Untitled")}" hidden>${escapeHtml(meta.name || "Untitled")}</h1>`
+        ? `<img src="${capTmdbImageSize(meta.logo, "heroLogo")}" class="series-detail-logo" alt="${escapeHtml(meta.name || "logo")}" decoding="async" fetchpriority="high" onerror="this.hidden=true;var n=this.nextElementSibling;if(n)n.hidden=false;" /><h1 class="series-detail-title" title="${escapeAttribute(meta.name || "Untitled")}" hidden>${escapeHtml(meta.name || "Untitled")}</h1>`
         : `<h1 class="series-detail-title" title="${escapeAttribute(meta.name || "Untitled")}">${escapeHtml(meta.name || "Untitled")}</h1>`;
     const externalRatings = this.holdDetailRatings
       ? `<div class="detail-ratings-row"><span class="detail-rating-skeleton-chip" aria-hidden="true"></span><span class="detail-rating-skeleton-chip" aria-hidden="true"></span><span class="detail-rating-skeleton-chip" aria-hidden="true"></span>${this.renderTitleRatingControl()}</div>`

@@ -1,3 +1,8 @@
+import {
+  shouldEnforceAnimeOnlyCatalogs,
+  isAnimeCatalogEntry
+} from "../../../core/addons/animeCatalogPolicy.js";
+
 export function catalogSupportsExtra(catalog = {}, name = "") {
   const target = String(name || "")
     .trim()
@@ -28,8 +33,10 @@ export function catalogHasUnsupportedRequiredExtra(catalog = {}) {
 
 export function buildSearchTargets(addons = []) {
   const targets = [];
+  const enforceAnimeOnly = shouldEnforceAnimeOnlyCatalogs();
   addons.forEach((addon) => {
     (addon.catalogs || []).forEach((catalog) => {
+      if (enforceAnimeOnly && !isAnimeCatalogEntry({ addon, catalog })) return;
       if (!catalogSupportsExtra(catalog, "search")) return;
       if (catalogHasUnsupportedRequiredExtra(catalog)) return;
       targets.push({

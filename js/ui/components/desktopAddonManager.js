@@ -78,7 +78,7 @@ function addonLogoMarkup(addon) {
   if (!logo) {
     return `<span class="desktop-addon-logo is-placeholder" aria-hidden="true"><span class="material-icons">extension</span></span>`;
   }
-  return `<span class="desktop-addon-logo"><img src="${escapeHtml(logo)}" alt="" loading="lazy" decoding="async" onerror="this.hidden=true;this.nextElementSibling.hidden=false;" /><span class="material-icons" aria-hidden="true" hidden>extension</span></span>`;
+  return `<span class="desktop-addon-logo"><img src="${escapeHtml(logo)}" alt="" loading="lazy" decoding="async" onerror="this.hidden=true;var n=this.nextElementSibling;if(n)n.hidden=false;" /><span class="material-icons" aria-hidden="true" hidden>extension</span></span>`;
 }
 
 export function createDesktopAddonManager({ requestRender, isActive } = {}) {

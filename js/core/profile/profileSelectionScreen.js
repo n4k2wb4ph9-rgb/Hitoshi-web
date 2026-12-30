@@ -783,7 +783,6 @@ export const ProfileSelectionScreen = {
 
   async signOutFromProfiles() {
     await AuthManager.signOut();
-    await Router.navigate("authSignIn", {}, { replaceHistory: true });
   },
 
   focusNativePinInput() {

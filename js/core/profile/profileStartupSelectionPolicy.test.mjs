@@ -4,22 +4,30 @@ import { getProfileStartupAction } from "./profileStartupSelectionPolicy.js";
 
 const primaryProfile = [{ id: "1", name: "Primary" }];
 
-test("first startup requires selecting a provisioned Primary profile", () => {
+test("first startup enters directly when only the single Primary profile exists", () => {
   assert.equal(
     getProfileStartupAction({
       profiles: primaryProfile,
       rememberLastProfileEnabled: false,
       hasEverSelectedProfile: false
     }),
-    "select"
+    "enter"
   );
-});
-
-test("remembering a profile never treats an unselected Primary as remembered", () => {
   assert.equal(
     getProfileStartupAction({
       profiles: primaryProfile,
       rememberLastProfileEnabled: true,
+      hasEverSelectedProfile: false
+    }),
+    "enter"
+  );
+});
+
+test("startup prompts for profile selection when multiple profiles exist", () => {
+  assert.equal(
+    getProfileStartupAction({
+      profiles: [...primaryProfile, { id: "2", name: "Second profile" }],
+      rememberLastProfileEnabled: false,
       hasEverSelectedProfile: false
     }),
     "select"

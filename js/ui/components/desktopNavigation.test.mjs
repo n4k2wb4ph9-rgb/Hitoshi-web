@@ -335,3 +335,14 @@ test("Back owns the rail ball on screens that have no rail", async () => {
   assert.ok(hoverBlock.includes("#stream .stream-desktop-back-button"));
   assert.ok(hoverBlock.includes("color: var(--secondary-color);"));
 });
+
+test("unsigned-in state shows Sign In instead of a profile badge and routes to authSignIn", async () => {
+  const source = await readFile(navigationUrl, "utf8");
+  const sidebar = await readFile(new URL("./sidebarNavigation.js", import.meta.url), "utf8");
+
+  assert.match(source, /data-desktop-route="\$\{targetRoute\}"/);
+  assert.match(source, /Platform\.isBrowser\(\)\s*\?\s*"authSignIn"\s*:\s*"authQrSignIn"/);
+  assert.match(source, /desktop-navigation-avatar is-signed-out/);
+  assert.match(sidebar, /isSignedOut:\s*true/);
+  assert.match(sidebar, /Router\.navigate\(Platform\.isBrowser\(\)\s*\?\s*"authSignIn"\s*:\s*"authQrSignIn"\)/);
+});

@@ -58,6 +58,10 @@ import {
 } from "../../components/desktopMediaPreviewData.js";
 import { filterReleasedItems } from "../../../core/util/releaseInfoUtils.js";
 import {
+  shouldEnforceAnimeOnlyCatalogs,
+  isAnimeCatalogEntry
+} from "../../../core/addons/animeCatalogPolicy.js";
+import {
   buildSearchScheduleIndices,
   buildSearchTargets,
   catalogSupportsExtra
@@ -530,8 +534,10 @@ export const SearchScreen = {
     const addons = await addonRepository.getInstalledAddons();
     const sections = [];
     const itemLimit = getSearchDiscoverResultsPerRow();
+    const enforceAnimeOnly = shouldEnforceAnimeOnlyCatalogs();
     addons.forEach((addon) => {
       addon.catalogs.forEach((catalog) => {
+        if (enforceAnimeOnly && !isAnimeCatalogEntry({ addon, catalog })) return;
         const requiresSearch =
           Array.isArray(catalog.extra) &&
           catalog.extra.some(

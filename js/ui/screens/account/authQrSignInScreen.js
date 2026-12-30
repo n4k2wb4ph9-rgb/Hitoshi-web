@@ -18,6 +18,10 @@ const GUEST_QR_BYPASS_KEY = "skipAuthQrGate";
 export function continueWithoutAccount() {
   LocalStore.set("hasSeenAuthQrOnFirstLaunch", true);
   LocalStore.set(GUEST_QR_BYPASS_KEY, true);
+  if (Router.hasPreviousBrowserHistoryEntry?.() || Router.stack?.length > 0) {
+    void Router.back();
+    return;
+  }
   Router.navigate(
     "home",
     {},

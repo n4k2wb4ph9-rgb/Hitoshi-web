@@ -38,6 +38,10 @@ import {
 } from "../../../data/local/layoutPreferences.js";
 import { ContinueWatchingPreferences } from "../../../data/local/continueWatchingPreferences.js";
 import { HomeCatalogStore } from "../../../data/local/homeCatalogStore.js";
+import {
+  shouldEnforceAnimeOnlyCatalogs,
+  isAnimeCatalogEntry
+} from "../../../core/addons/animeCatalogPolicy.js";
 import { CollectionsStore, buildCollectionHomeKey } from "../../../data/local/collectionsStore.js";
 import { WatchProgressStore } from "../../../data/local/watchProgressStore.js";
 import { WatchedItemsStore } from "../../../data/local/watchedItemsStore.js";
@@ -57,6 +61,7 @@ import {
 } from "../../../data/local/tmdbSettingsStore.js";
 import { metaRepository } from "../../../data/repository/metaRepository.js";
 import { mdbListRepository } from "../../../data/repository/mdbListRepository.js";
+import { AuthManager } from "../../../core/auth/authManager.js";
 import { ProfileManager } from "../../../core/profile/profileManager.js";
 import { StartupSyncService } from "../../../core/profile/startupSyncService.js";
 import { AvatarRepository } from "../../../data/remote/supabase/avatarRepository.js";
@@ -286,6 +291,16 @@ function getDirectionFromKeyCode(keyCode) {
 async function getLocalSidebarProfileState() {
   const activeProfileId = String(ProfileManager.getActiveProfileId() || "");
   const profiles = await ProfileManager.getProfiles();
+  if (!AuthManager.isAuthenticated && (!Array.isArray(profiles) || profiles.length <= 1)) {
+    return {
+      isSignedOut: true,
+      activeProfileName: t("account_signin_title", {}, "Sign In"),
+      activeProfileInitial: "",
+      activeProfileColorHex: "",
+      activeProfileAvatarUrl: "",
+      showProfileSelector: true
+    };
+  }
   const activeProfile =
     profiles.find(
       (profile) => String(profile.id || profile.profileIndex || "1") === activeProfileId
@@ -304,6 +319,7 @@ async function getLocalSidebarProfileState() {
   }).catch(() => "");
 
   return {
+    isSignedOut: false,
     activeProfileName: name,
     activeProfileInitial: name ? name.charAt(0).toUpperCase() : "P",
     activeProfileColorHex: String(activeProfile?.avatarColorHex || "#1E88E5"),
@@ -1976,9 +1992,10 @@ function buildSidebarProfileSignature(profile = null) {
     return "";
   }
   return [
+    profile.isSignedOut ? "signed-out" : "profile",
     profile.id || "",
-    profile.name || "",
-    profile.avatarColorHex || "",
+    profile.name || profile.activeProfileName || "",
+    profile.avatarColorHex || profile.activeProfileColorHex || "",
     profile.avatarId || "",
     profile.avatarUrl || profile.activeProfileAvatarUrl || ""
   ].join("|");
@@ -9282,11 +9299,14 @@ export const HomeScreen = {
     }
     const activeProfileId = String(ProfileManager.getActiveProfileId() || "");
     const profileChanged = activeProfileId !== String(this.loadedProfileId || "");
+    const authChanged =
+      typeof this.loadedIsAuthenticated === "boolean" &&
+      this.loadedIsAuthenticated !== Boolean(AuthManager.isAuthenticated);
     const watchProgressSourceChanged =
       watchProgressRepository.getContinueWatchingSourceKey() !==
       String(this.loadedWatchProgressSourceKey || "");
     const forceReload = Boolean(params?.forceReload);
-    if (profileChanged || watchProgressSourceChanged || forceReload) {
+    if (profileChanged || authChanged || watchProgressSourceChanged || forceReload) {
       this.hasLoadedOnce = false;
       this.hasAppliedInitialContinueWatchingFocus = false;
       this.sidebarProfile = null;
@@ -9684,6 +9704,18 @@ export const HomeScreen = {
       void this.loadData({ background: true, preserveReturnState: true });
       return;
     }
+    const previousSidebarProfileSignature = buildSidebarProfileSignature(this.sidebarProfile);
+    void getLocalSidebarProfileState()
+      .then((profile) => {
+        if (Router.getCurrent() !== "home") {
+          return;
+        }
+        if (profile && buildSidebarProfileSignature(profile) !== previousSidebarProfileSignature) {
+          this.sidebarProfile = profile;
+          this.requestBackgroundRender();
+        }
+      })
+      .catch(() => {});
     this.scheduleContinueWatchingStoreRefresh("route-revealed");
   },
 
@@ -9955,9 +9987,11 @@ export const HomeScreen = {
     this.collections = CollectionsStore.get();
     const catalogDescriptors = [];
 
+    const enforceAnimeOnly = shouldEnforceAnimeOnlyCatalogs();
     addons.forEach((addon) => {
       addon.catalogs
         .filter((catalog) => !catalogRequiresExtras(catalog))
+        .filter((catalog) => !enforceAnimeOnly || isAnimeCatalogEntry({ addon, catalog }))
         .forEach((catalog) => {
           catalogDescriptors.push({
             addonBaseUrl: addon.baseUrl,
@@ -10089,6 +10123,7 @@ export const HomeScreen = {
       this.heroItem = this.pickInitialHero();
     }
     this.loadedProfileId = String(ProfileManager.getActiveProfileId() || "");
+    this.loadedIsAuthenticated = Boolean(AuthManager.isAuthenticated);
     this.loadedWatchProgressSourceKey = watchProgressRepository.getContinueWatchingSourceKey();
     this.isInitialHomeLoading = false;
     this.hasLoadedOnce = true;

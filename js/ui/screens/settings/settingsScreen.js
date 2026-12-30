@@ -3589,6 +3589,7 @@ export const SettingsScreen = {
     title,
     value = "",
     multiline = false,
+    readOnly = false,
     sensitive = false,
     placeholder = "",
     returnFocusKey,
@@ -3604,6 +3605,7 @@ export const SettingsScreen = {
       value: String(value ?? ""),
       draft: String(value ?? ""),
       multiline: Boolean(multiline),
+      readOnly: Boolean(readOnly),
       sensitive: Boolean(sensitive),
       sensitiveVisible: false,
       placeholder,
@@ -3616,7 +3618,7 @@ export const SettingsScreen = {
       onClear,
       onSubmit
     };
-    this.dialogFocusIndex = 0;
+    this.dialogFocusIndex = Boolean(readOnly) ? 1 : 0;
     this.focusZone = "dialog";
   },
 
@@ -3728,10 +3730,12 @@ export const SettingsScreen = {
       : typeof this.textDialog.onClear === "function"
         ? 3
         : 2;
+    const readOnlyAttr = this.textDialog.readOnly ? "readonly" : "";
     const field = this.textDialog.multiline
       ? `<textarea class="settings-text-dialog-field settings-text-dialog-textarea focusable"
                    data-zone="dialog"
                    data-text-dialog-role="field"
+                   ${readOnlyAttr}
                    placeholder="${escapeAttribute(this.textDialog.placeholder || "")}">${escapeHtml(this.textDialog.draft)}</textarea>`
       : `<input class="settings-text-dialog-field settings-text-dialog-input focusable"
                 data-zone="dialog"
@@ -3740,6 +3744,7 @@ export const SettingsScreen = {
                 autocomplete="off"
                 autocapitalize="none"
                 spellcheck="false"
+                ${readOnlyAttr}
                 placeholder="${escapeAttribute(this.textDialog.placeholder || "")}"
                 value="${escapeAttribute(this.textDialog.draft)}" />`;
     return `
@@ -4181,6 +4186,8 @@ export const SettingsScreen = {
       this.accountSyncOverviewLoaded = false;
       await this.render();
     });
+
+
 
     return `
       ${this.renderSectionHeader(SECTION_META.find((item) => item.id === "account"))}

@@ -1,7 +1,9 @@
 import { Router } from "../navigation/router.js";
+import { AuthManager } from "../../core/auth/authManager.js";
 import { ProfileManager } from "../../core/profile/profileManager.js";
 import { AvatarRepository } from "../../data/remote/supabase/avatarRepository.js";
 import { resolveBrowserProfileAvatar } from "../../core/profile/browserProfileAvatarCache.js";
+import { Platform } from "../../platform/index.js";
 import { I18n } from "../../i18n/index.js";
 
 const ROOT_SIDEBAR_ITEMS = [
@@ -64,6 +66,32 @@ let sidebarAvatarCatalogPromise = null;
 function profileInitial(name) {
   const raw = String(name || "").trim();
   return raw ? raw.charAt(0).toUpperCase() : "P";
+}
+
+function isUnsignedSidebarMode(profiles = []) {
+  return !AuthManager.isAuthenticated && (!Array.isArray(profiles) || profiles.length <= 1);
+}
+
+function isDefaultUnsignedSidebarSync() {
+  if (AuthManager.isAuthenticated) {
+    return false;
+  }
+  if (typeof globalThis?.localStorage === "undefined") {
+    return true;
+  }
+  try {
+    return ProfileManager.getStoredProfileIds().length <= 1;
+  } catch {
+    return true;
+  }
+}
+
+function signedOutAvatarIconMarkup() {
+  return `
+    <svg class="sidebar-profile-avatar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5Zm0-8c1.65 0 3 1.35 3 3s-1.35 3-3 3-3-1.35-3-3 1.35-3 3-3Zm0 10c-3.87 0-7 2.02-7 4.5V20c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-1.5c0-2.48-3.13-4.5-7-4.5Zm-5 4.5c0-1.33 2.24-2.5 5-2.5s5 1.17 5 2.5V19H7v-.5Z"/>
+    </svg>
+  `;
 }
 
 function iconMarkup(item, className = "root-sidebar-icon") {
@@ -252,6 +280,16 @@ export async function getSidebarProfileState() {
     ProfileManager.getProfiles(),
     getSidebarAvatarCatalog()
   ]);
+  if (isUnsignedSidebarMode(profiles)) {
+    return {
+      isSignedOut: true,
+      activeProfileName: t("account_signin_title", {}, "Sign In"),
+      activeProfileInitial: "",
+      activeProfileColorHex: "",
+      activeProfileAvatarUrl: "",
+      showProfileSelector: true
+    };
+  }
   const activeProfile =
     profiles.find(
       (profile) => String(profile.id || profile.profileIndex || "1") === activeProfileId
@@ -267,6 +305,7 @@ export async function getSidebarProfileState() {
   ).catch(() => "");
 
   return {
+    isSignedOut: false,
     activeProfileName:
       String(activeProfile?.name || t("sidebar.profileFallback")).trim() ||
       t("sidebar.profileFallback"),
@@ -283,6 +322,10 @@ export function activateLegacySidebarAction(action, currentRoute = "") {
     return;
   }
   if (normalizedAction === "gotoAccount") {
+    if (isDefaultUnsignedSidebarSync()) {
+      Router.navigate(Platform.isBrowser() ? "authSignIn" : "authQrSignIn");
+      return;
+    }
     Router.navigate("profileSelection");
     return;
   }
@@ -312,9 +355,13 @@ export function renderLegacySidebar({ selectedRoute = "home", profile = null, la
   const items = sidebarItems(layout);
   const selectedItem = getSelectedItem(selectedRoute);
   const profileState = profile || {};
-  const showProfileSelector = Boolean(
-    profileState.showProfileSelector && profileState.activeProfileName
-  );
+  const isSignedOut =
+    Boolean(profileState.isSignedOut) || (!profile && isDefaultUnsignedSidebarSync());
+  const showProfileSelector =
+    isSignedOut || Boolean(profileState.showProfileSelector && profileState.activeProfileName);
+  const profileLabel = isSignedOut
+    ? t("account_signin_title", {}, "Sign In")
+    : profileState.activeProfileName || t("sidebar.profileFallback");
   const collapsible = Boolean(layout?.collapseSidebar);
   return `
     <aside class="home-sidebar root-sidebar root-sidebar-legacy"
@@ -327,15 +374,17 @@ export function renderLegacySidebar({ selectedRoute = "home", profile = null, la
                 data-nav-zone="sidebar"
                 data-nav-index="0"
                 data-action="gotoAccount"
-                aria-label="${t("sidebar.switchProfile")}">
-          <span class="home-profile-avatar" style="background:${profileState.activeProfileColorHex || getThemeAccentFallback()}">
+                aria-label="${isSignedOut ? profileLabel : t("sidebar.switchProfile")}">
+          <span class="home-profile-avatar${isSignedOut ? " is-signed-out" : ""}"${isSignedOut ? "" : ` style="background:${profileState.activeProfileColorHex || getThemeAccentFallback()}"`}>
             ${
-              profileState.activeProfileAvatarUrl
-                ? `<img class="sidebar-profile-avatar-image" src="${profileState.activeProfileAvatarUrl}" alt="${profileState.activeProfileName || t("sidebar.profileFallback")}" />`
-                : profileState.activeProfileInitial || "P"
+              isSignedOut
+                ? signedOutAvatarIconMarkup()
+                : profileState.activeProfileAvatarUrl
+                  ? `<img class="sidebar-profile-avatar-image" src="${profileState.activeProfileAvatarUrl}" alt="${profileLabel}" />`
+                  : profileState.activeProfileInitial || "P"
             }
           </span>
-          <span class="home-profile-name">${profileState.activeProfileName || t("sidebar.profileFallback")}</span>
+          <span class="home-profile-name">${profileLabel}</span>
         </button>
       `
           : ""
@@ -371,9 +420,13 @@ export function renderModernSidebar({
   const items = sidebarItems(layout);
   const selectedItem = getSelectedItem(selectedRoute);
   const profileState = profile || {};
-  const showProfileSelector = Boolean(
-    profileState.showProfileSelector && profileState.activeProfileName
-  );
+  const isSignedOut =
+    Boolean(profileState.isSignedOut) || (!profile && isDefaultUnsignedSidebarSync());
+  const showProfileSelector =
+    isSignedOut || Boolean(profileState.showProfileSelector && profileState.activeProfileName);
+  const profileLabel = isSignedOut
+    ? t("account_signin_title", {}, "Sign In")
+    : profileState.activeProfileName || t("sidebar.profileFallback");
   const { keepPillExpanded } = getModernSidebarPresentation(selectedRoute);
   const showPill = selectedItem.route !== "search";
   const selectedLabel = itemLabel(selectedItem);
@@ -403,15 +456,17 @@ export function renderModernSidebar({
           <button class="modern-sidebar-profile focusable"
                   data-nav-zone="sidebar"
                   data-nav-index="${showPill ? 1 : 0}"
-                  data-action="gotoAccount" aria-label="${t("sidebar.switchProfile")}">
-            <span class="modern-sidebar-profile-avatar" style="background:${profileState.activeProfileColorHex || getThemeAccentFallback()}">
+                  data-action="gotoAccount" aria-label="${isSignedOut ? profileLabel : t("sidebar.switchProfile")}">
+            <span class="modern-sidebar-profile-avatar${isSignedOut ? " is-signed-out" : ""}"${isSignedOut ? "" : ` style="background:${profileState.activeProfileColorHex || getThemeAccentFallback()}"`}>
               ${
-                profileState.activeProfileAvatarUrl
-                  ? `<img class="sidebar-profile-avatar-image" src="${profileState.activeProfileAvatarUrl}" alt="${profileState.activeProfileName || t("sidebar.profileFallback")}" />`
-                  : profileState.activeProfileInitial || "P"
+                isSignedOut
+                  ? signedOutAvatarIconMarkup()
+                  : profileState.activeProfileAvatarUrl
+                    ? `<img class="sidebar-profile-avatar-image" src="${profileState.activeProfileAvatarUrl}" alt="${profileLabel}" />`
+                    : profileState.activeProfileInitial || "P"
               }
             </span>
-            <span class="modern-sidebar-profile-name">${profileState.activeProfileName || t("sidebar.profileFallback")}</span>
+            <span class="modern-sidebar-profile-name">${profileLabel}</span>
           </button>
         `
             : ""

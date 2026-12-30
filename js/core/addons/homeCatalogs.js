@@ -1,3 +1,9 @@
+import {
+  shouldEnforceAnimeOnlyCatalogs,
+  isAnimeCatalogEntry,
+  isAnimeCollection
+} from "./animeCatalogPolicy.js";
+
 export function catalogRequiresExtras(catalog) {
   // Catalogs that cannot be requested without extra params (required search,
   // genre, ...) belong to the search/discover screens, not the home screen.
@@ -48,10 +54,12 @@ export function buildOrderedHomeCatalogItems(
   const defaultEntries = [];
   const seenKeys = new Set();
   const disabledSet = new Set(disabledKeys || []);
+  const enforceAnimeOnly = shouldEnforceAnimeOnlyCatalogs();
 
   (addons || []).forEach((addon) => {
     (addon.catalogs || [])
       .filter((catalog) => !catalogRequiresExtras(catalog))
+      .filter((catalog) => !enforceAnimeOnly || isAnimeCatalogEntry({ addon, catalog }))
       .forEach((catalog) => {
         const key = buildCatalogOrderKey(addon.id, catalog.apiType, catalog.id);
         if (seenKeys.has(key)) {
@@ -79,6 +87,9 @@ export function buildOrderedHomeCatalogItems(
   });
 
   (collections || []).forEach((collection) => {
+    if (enforceAnimeOnly && !isAnimeCollection(collection)) {
+      return;
+    }
     const key = buildCollectionOrderKey(collection?.id);
     if (!key || seenKeys.has(key)) {
       return;

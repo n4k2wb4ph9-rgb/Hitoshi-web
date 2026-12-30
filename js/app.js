@@ -14,6 +14,7 @@ import { getProfileStartupAction } from "./core/profile/profileStartupSelectionP
 import { StartupSyncService } from "./core/profile/startupSyncService.js";
 import { ProviderCredentialSyncService } from "./core/profile/providerCredentialSyncService.js";
 import { MediaServerSyncService } from "./core/profile/mediaServerSyncService.js";
+import { applySignedOutDesukkarDefaults } from "./core/profile/desukkarDefaultPreset.js";
 import { ThemeManager } from "./ui/theme/themeManager.js";
 import { renderAppShell } from "./bootstrap/renderAppShell.js";
 import { renderAddonRemotePage } from "./bootstrap/renderAddonRemotePage.js";
@@ -170,15 +171,19 @@ function isAddonRemoteMode() {
 
 async function resolveProfileStartup() {
   const startedAt = startupNow();
-  const [, pinStates] = await Promise.all([
-    ProfileSyncService.pull(),
-    ProfileSyncService.pullProfileLockStates()
-  ]);
+  const [, pinStates] = AuthManager.isAuthenticated
+    ? await Promise.all([
+        ProfileSyncService.pull(),
+        ProfileSyncService.pullProfileLockStates()
+      ])
+    : [[], {}];
   const profiles = await ProfileManager.getProfiles();
   const activeProfileId = ProfileManager.getActiveProfileId();
   const activeProfile = profiles.find((profile) => String(profile.id) === String(activeProfileId));
   const entryProfileId = activeProfile?.id ?? profiles[0]?.id;
-  const activeProfileHasPin = Boolean(pinStates?.[entryProfileId]);
+  const activeProfileHasPin = AuthManager.isAuthenticated
+    ? Boolean(pinStates?.[entryProfileId])
+    : false;
 
   const result = {
     action: getProfileStartupAction({
@@ -213,7 +218,9 @@ async function enterWithLastProfile() {
   // catalog rows, preserving the "no stale-catalog flash" guarantee.
   let criticalHydrationPromise = null;
   if (activeProfile) {
-    await ProfileManager.setActiveProfile(activeProfile.id);
+    if (AuthManager.isAuthenticated || profiles.length > 1) {
+      await ProfileManager.setActiveProfile(activeProfile.id);
+    }
     StartupSyncService.enableProfileScopedSync();
     criticalHydrationPromise = StartupSyncService.hydrateCriticalHome(activeProfile.id);
     detailWatchedEnrichmentService.invalidateAllCache();
@@ -357,6 +364,7 @@ async function bootstrapApp() {
   FocusEngine.init();
   setupProviderCredentialForegroundLifecycle();
 
+  applySignedOutDesukkarDefaults({ forceIfDefaultStock: true });
   ThemeManager.apply();
   I18n.apply();
   warmStreamingLibs({ delayMs: 1400 });
@@ -374,51 +382,20 @@ async function bootstrapApp() {
       StartupSyncService.stop();
       ProviderCredentialSyncService.cancelForegroundPull();
       hasSelectedProfileThisSession = false;
-      const shouldBypassQr = Boolean(LocalStore.get(GUEST_QR_BYPASS_KEY, false));
+      applySignedOutDesukkarDefaults({ forceIfDefaultStock: true });
+      if (ProfileManager.getStoredProfileIds().length <= 1) {
+        ProfileManager.clearActiveProfile();
+      }
       if (isSignedOutRouteAllowed()) {
         return;
       }
-      if (shouldBypassQr) {
-        // Honor "remember last profile" for guests too: skip the picker and go
-        // straight in with the last profile (guests have no PIN).
-        if (
-          ProfileManager.isRememberLastProfileEnabled() &&
-          ProfileManager.hasEverSelectedProfile()
-        ) {
-          enterWithLastProfile().catch((error) => {
-            console.warn("Failed to enter with last profile", error);
-            ProfileManager.clearActiveProfile();
-            if (Router.getCurrent() !== "profileSelection") {
-              Router.navigate(
-                "profileSelection",
-                {},
-                { replaceHistory: true, skipStackPush: true }
-              );
-            }
-          });
-          return;
-        }
-        ProfileManager.clearActiveProfile();
-        if (Router.getCurrent() !== "profileSelection") {
-          Router.navigate(
-            "profileSelection",
-            {},
-            {
-              replaceHistory: true,
-              skipStackPush: true
-            }
-          );
-        }
-        return;
-      }
-      // Browser sign-in uses the existing Supabase email/password screen.
-      if (Platform.isBrowser()) {
-        Router.navigate("authSignIn");
-        return;
-      }
-      const hasSeenQr = LocalStore.get("hasSeenAuthQrOnFirstLaunch");
-      Router.navigate("authQrSignIn", {
-        onboardingMode: !hasSeenQr
+      LocalStore.set(GUEST_QR_BYPASS_KEY, true);
+      markBootStage("Loading profiles");
+      routeAfterAuthentication().catch((error) => {
+        console.warn("Failed to resolve local profile route", error);
+        enterWithLastProfile().catch(() => {
+          Router.navigate("home", {}, { replaceHistory: true, skipStackPush: true });
+        });
       });
     }
 

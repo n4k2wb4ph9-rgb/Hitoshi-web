@@ -2823,6 +2823,20 @@ button:focus-visible {
   object-fit: cover;
 }
 
+.home-profile-avatar.is-signed-out,
+.modern-sidebar-profile-avatar.is-signed-out {
+  background: rgba(255, 255, 255, 0.12);
+  color: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-sizing: border-box;
+}
+
+.sidebar-profile-avatar-icon {
+  width: 58%;
+  height: 58%;
+  fill: currentColor;
+}
+
 .home-profile-name {
   color: currentColor;
   font-family: var(--app-font-family);

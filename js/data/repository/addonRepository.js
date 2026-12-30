@@ -4,6 +4,12 @@ import { ProfileManager } from "../../core/profile/profileManager.js";
 import { AddonApi } from "../remote/api/addonApi.js";
 import { buildConfiguredAddonEntry } from "../../core/addons/addonRuntimeState.js";
 
+import {
+  DESUKKAR_DEFAULT_ADDON_URLS,
+  DESUKKAR_DEFAULT_ADDON_DISPLAY_NAMES,
+  DESUKKAR_DEFAULT_ADDON_ENABLED_STATES
+} from "../../core/profile/desukkarDefaultPreset.js";
+
 // Addons publish manifest changes (new catalogs, renamed rows) without telling
 // us, and the in-memory cache used to survive the whole page until a manual
 // sync. One background sweep per window keeps Home honest.
@@ -15,7 +21,7 @@ const ADDON_ENABLED_STATES_KEY = "installedAddonEnabledStates";
 const PROFILES_KEY = "profiles";
 const PROFILE_SCOPED_VERSION = 1;
 const MANIFEST_SUFFIX = "/manifest.json";
-const DEFAULT_ADDON_URLS = ["https://v3-cinemeta.strem.io", "https://opensubtitles-v3.strem.io"];
+const DEFAULT_ADDON_URLS = DESUKKAR_DEFAULT_ADDON_URLS;
 
 export class AddonRepository {
   constructor() {
@@ -239,7 +245,7 @@ export class AddonRepository {
     return this.readProfileScopedValue(
       ADDON_ENABLED_STATES_KEY,
       (value) => this.normalizeAddonEnabledStates(value),
-      {}
+      DESUKKAR_DEFAULT_ADDON_ENABLED_STATES
     );
   }
 
@@ -276,7 +282,7 @@ export class AddonRepository {
     return this.readProfileScopedValue(
       ADDON_DISPLAY_NAMES_KEY,
       (value) => this.normalizeDisplayNameOverrides(value),
-      {}
+      DESUKKAR_DEFAULT_ADDON_DISPLAY_NAMES
     );
   }
 

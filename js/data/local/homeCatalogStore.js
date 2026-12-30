@@ -1,13 +1,10 @@
 import { createProfileScopedStore } from "./profileScopedStore.js";
 import { ProfileManager } from "../../core/profile/profileManager.js";
+import { DESUKKAR_DEFAULT_HOME_CATALOG_PREFS } from "../../core/profile/desukkarDefaultPreset.js";
 
 const KEY = "homeCatalogPrefs";
 
-const DEFAULTS = {
-  order: [],
-  disabled: [],
-  customTitles: {}
-};
+const DEFAULTS = DESUKKAR_DEFAULT_HOME_CATALOG_PREFS;
 
 function unique(array) {
   return Array.from(new Set(array || []));
@@ -44,16 +41,20 @@ function sameObject(left = {}, right = {}) {
 }
 
 function normalizeHomeCatalogPrefs(value = {}) {
+  const source = value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  const order = Array.isArray(source.order) && source.order.length ? source.order : DEFAULTS.order;
+  const disabled = Array.isArray(source.disabled) && source.disabled.length ? source.disabled : DEFAULTS.disabled;
   return {
-    order: unique(Array.isArray(value.order) ? value.order : []),
-    disabled: unique(Array.isArray(value.disabled) ? value.disabled : []),
-    customTitles: normalizeCustomTitles(value.customTitles || value.custom_titles)
+    order: unique(order),
+    disabled: unique(disabled),
+    customTitles: normalizeCustomTitles(source.customTitles || source.custom_titles || DEFAULTS.customTitles)
   };
 }
 
 const store = createProfileScopedStore({
   key: KEY,
-  normalize: normalizeHomeCatalogPrefs
+  normalize: normalizeHomeCatalogPrefs,
+  defaultValue: DEFAULTS
 });
 const changeListeners = new Set();
 

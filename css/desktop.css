@@ -9893,6 +9893,19 @@ html.desktop-browser[data-nav-placement] body .desktop-navigation.is-search-open
   object-fit: cover;
 }
 
+.desktop-browser .desktop-navigation-avatar.is-signed-out {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text-secondary);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-sizing: border-box;
+}
+
+.desktop-browser .desktop-navigation-avatar-icon {
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
 .desktop-browser .desktop-navigation-item.is-active {
   background: rgb(var(--secondary-color-rgb) / 0.18);
   color: var(--text-color);

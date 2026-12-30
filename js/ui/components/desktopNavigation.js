@@ -1,4 +1,7 @@
 import { Router } from "../navigation/router.js";
+import { AuthManager } from "../../core/auth/authManager.js";
+import { ProfileManager } from "../../core/profile/profileManager.js";
+import { Platform } from "../../platform/index.js";
 import { I18n } from "../../i18n/index.js";
 import { LayoutPreferences } from "../../data/local/layoutPreferences.js";
 import { isTmdbSearchAvailable, TmdbService } from "../../core/tmdb/tmdbService.js";
@@ -58,8 +61,45 @@ function renderIcon(item) {
   `;
 }
 
+function isDefaultSignedOutNavState() {
+  if (AuthManager.isAuthenticated) {
+    return false;
+  }
+  if (typeof globalThis?.localStorage === "undefined") {
+    return true;
+  }
+  try {
+    return ProfileManager.getStoredProfileIds().length <= 1;
+  } catch {
+    return true;
+  }
+}
+
 function renderProfile(profile, selectedRoute) {
   const profileState = profile || {};
+  const isSignedOut =
+    Boolean(profileState.isSignedOut) || (!profile && isDefaultSignedOutNavState());
+  if (isSignedOut) {
+    const signInLabel = t("account_signin_title", "Sign In");
+    const unsignedLabel = t("account_unsigned_label", "Not signed in");
+    const targetRoute = Platform.isBrowser() ? "authSignIn" : "authQrSignIn";
+    const isActive = selectedRoute === "authSignIn" || selectedRoute === "authQrSignIn";
+    return `
+      <button class="desktop-navigation-item desktop-navigation-profile is-signed-out${isActive ? " is-active" : ""}"
+              type="button"
+              data-desktop-route="${targetRoute}"
+              title="${escapeHtml(unsignedLabel)}"
+              aria-label="${escapeHtml(signInLabel)}"${isActive ? ' aria-current="page"' : ""}>
+        <span class="desktop-navigation-avatar is-signed-out" aria-hidden="true">
+          <svg class="desktop-navigation-avatar-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M12 12c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5Zm0-8c1.65 0 3 1.35 3 3s-1.35 3-3 3-3-1.35-3-3 1.35-3 3-3Zm0 10c-3.87 0-7 2.02-7 4.5V20c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-1.5c0-2.48-3.13-4.5-7-4.5Zm-5 4.5c0-1.33 2.24-2.5 5-2.5s5 1.17 5 2.5V19H7v-.5Z"/>
+          </svg>
+        </span>
+        <span class="desktop-navigation-label">${escapeHtml(signInLabel)}</span>
+      </button>
+    `;
+  }
+
   const label = t("sidebar.profileFallback", "Profile");
   const name = String(profileState.activeProfileName || label).trim() || label;
   const initial = String(profileState.activeProfileInitial || name.charAt(0) || "P")

@@ -4,6 +4,10 @@ import { addonRepository } from "../../../data/repository/addonRepository.js";
 import { catalogRepository } from "../../../data/repository/catalogRepository.js";
 import { watchedItemsRepository } from "../../../data/repository/watchedItemsRepository.js";
 import { LayoutPreferences } from "../../../data/local/layoutPreferences.js";
+import {
+  shouldEnforceAnimeOnlyCatalogs,
+  isAnimeCatalogEntry
+} from "../../../core/addons/animeCatalogPolicy.js";
 import { I18n } from "../../../i18n/index.js";
 import { Platform } from "../../../platform/index.js";
 import {
@@ -406,8 +410,10 @@ export const DiscoverScreen = {
     if (token !== this.loadToken) return;
 
     this.catalogs = [];
+    const enforceAnimeOnly = shouldEnforceAnimeOnlyCatalogs();
     addons.forEach((addon) => {
       addon.catalogs.forEach((catalog) => {
+        if (enforceAnimeOnly && !isAnimeCatalogEntry({ addon, catalog })) return;
         // Only skip catalogs that REQUIRE a search query (truly search-only).
         // Catalogs that merely support optional search are still browsable and
         // belong in Discover (e.g. some addons declare an optional search extra).

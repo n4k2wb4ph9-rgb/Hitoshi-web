@@ -9,5 +9,5 @@ export function getProfileStartupAction({
   if (rememberLastProfileEnabled && hasEverSelectedProfile) {
     return activeProfileHasPin ? "unlock" : "enter";
   }
-  return !hasEverSelectedProfile || profiles.length > 1 || activeProfileHasPin ? "select" : "enter";
+  return profiles.length > 1 || activeProfileHasPin ? "select" : "enter";
 }
